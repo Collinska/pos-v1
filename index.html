@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>POS v1 — Personal Operating System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --bg: #0a0a0a;
+  --surface: #111111;
+  --surface2: #181818;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.13);
+  --text: #f0ece4;
+  --muted: #888880;
+  --accent-cog: #c2f0c2;
+  --accent-cog-dim: rgba(194,240,194,0.12);
+  --accent-fin: #f5c96a;
+  --accent-fin-dim: rgba(245,201,106,0.12);
+  --accent-life: #a8c8f8;
+  --accent-life-dim: rgba(168,200,248,0.12);
+  --accent-router: #e8c4f0;
+  --radius: 10px;
+  --radius-lg: 16px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* LAYOUT */
+.app { display: flex; flex-direction: column; min-height: 100vh; max-width: 860px; margin: 0 auto; width: 100%; padding: 0 24px; }
+
+/* HEADER */
+header {
+  padding: 40px 0 28px;
+  border-bottom: 0.5px solid var(--border);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.logo {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: -0.5px;
+  color: var(--text);
+}
+.logo span { opacity: 0.35; font-weight: 400; font-size: 13px; margin-left: 10px; font-family: 'DM Mono', monospace; }
+.setup-btn {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  padding: 6px 14px;
+  border: 0.5px solid var(--border2);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.setup-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.3); }
+
+/* ENGINE TABS */
+.engines {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 28px 0 20px;
+}
+.engine-tab {
+  padding: 14px 16px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  transition: all 0.18s;
+  position: relative;
+  overflow: hidden;
+}
+.engine-tab::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.engine-tab.cog::before { background: var(--accent-cog); }
+.engine-tab.fin::before { background: var(--accent-fin); }
+.engine-tab.life::before { background: var(--accent-life); }
+.engine-tab.active { border-color: var(--border2); }
+.engine-tab.active::before { opacity: 1; }
+.engine-tab.active.cog { background: var(--accent-cog-dim); }
+.engine-tab.active.fin { background: var(--accent-fin-dim); }
+.engine-tab.active.life { background: var(--accent-life-dim); }
+.engine-icon { font-size: 20px; margin-bottom: 8px; }
+.engine-name {
+  font-family: 'Syne', sans-serif;
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.engine-tab.cog .engine-name { color: var(--accent-cog); }
+.engine-tab.fin .engine-name { color: var(--accent-fin); }
+.engine-tab.life .engine-name { color: var(--accent-life); }
+.engine-tab:not(.active) .engine-name { color: var(--muted); }
+.engine-desc { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+
+/* AUTO-ROUTE TOGGLE */
+.auto-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.auto-label { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; }
+.toggle { position: relative; width: 34px; height: 18px; cursor: pointer; }
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle-track {
+  position: absolute; inset: 0;
+  background: var(--surface2);
+  border: 0.5px solid var(--border2);
+  border-radius: 9px;
+  transition: background 0.2s;
+}
+.toggle input:checked ~ .toggle-track { background: rgba(232,196,240,0.35); border-color: var(--accent-router); }
+.toggle-thumb {
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 14px; height: 14px;
+  background: var(--muted);
+  border-radius: 50%;
+  transition: transform 0.2s, background 0.2s;
+}
+.toggle input:checked ~ .toggle-thumb { transform: translateX(16px); background: var(--accent-router); }
+.route-badge {
+  font-size: 10px;
+  font-family: 'DM Mono', monospace;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--accent-router);
+  color: #2a0a35;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.route-badge.visible { opacity: 1; }
+
+/* INPUT AREA */
+.input-wrap {
+  background: var(--surface);
+  border: 0.5px solid var(--border2);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+.input-wrap:focus-within { border-color: rgba(255,255,255,0.22); }
+textarea {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 15px;
+  font-weight: 300;
+  line-height: 1.7;
+  padding: 20px 22px 12px;
+  resize: none;
+  min-height: 110px;
+}
+textarea::placeholder { color: var(--muted); }
+.input-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px 14px;
+}
+.char-count { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+.run-btn {
+  font-family: 'Syne', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 9px 22px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s;
+  background: var(--text);
+  color: var(--bg);
+}
+.run-btn:hover { opacity: 0.88; transform: translateY(-1px); }
+.run-btn:disabled { opacity: 0.3; cursor: default; transform: none; }
+
+/* STATUS */
+.status-bar {
+  margin: 16px 0;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.spinner {
+  width: 14px; height: 14px;
+  border: 1.5px solid var(--border2);
+  border-top-color: var(--accent-router);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: none;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.status-text { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; }
+.routed-tag {
+  font-size: 10px;
+  font-family: 'DM Mono', monospace;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+.routed-tag.cog { background: var(--accent-cog-dim); color: var(--accent-cog); border: 0.5px solid rgba(194,240,194,0.25); }
+.routed-tag.fin { background: var(--accent-fin-dim); color: var(--accent-fin); border: 0.5px solid rgba(245,201,106,0.25); }
+.routed-tag.life { background: var(--accent-life-dim); color: var(--accent-life); border: 0.5px solid rgba(168,200,248,0.25); }
+
+/* OUTPUT */
+.output-section { margin-bottom: 40px; }
+.output-card {
+  background: var(--surface);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin-top: 8px;
+  animation: fadeUp 0.3s ease;
+}
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.output-header {
+  padding: 14px 20px;
+  border-bottom: 0.5px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.output-engine-tag {
+  font-size: 10px;
+  font-family: 'DM Mono', monospace;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.output-header .ts { font-size: 10px; color: var(--muted); font-family: 'DM Mono', monospace; }
+.notion-status {
+  font-size: 10px;
+  font-family: 'DM Mono', monospace;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.notion-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.notion-dot.synced { background: var(--accent-cog); animation: pulse 1.5s ease-in-out; }
+@keyframes pulse { 0%,100%{ opacity:1; } 50%{ opacity:0.4; } }
+.output-body {
+  padding: 22px 22px;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #d8d4cc;
+  white-space: pre-wrap;
+  font-family: 'DM Sans', sans-serif;
+}
+.output-body h3 { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600; color: var(--text); margin: 16px 0 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.output-body strong { color: var(--text); font-weight: 500; }
+
+/* HISTORY */
+.history-section { margin-top: 32px; padding-top: 20px; border-top: 0.5px solid var(--border); }
+.history-title { font-size: 10px; font-family: 'DM Mono', monospace; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+.history-list { display: flex; flex-direction: column; gap: 6px; }
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 0.5px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.history-item:hover { border-color: var(--border2); }
+.h-tag { font-size: 9px; font-family: 'DM Mono', monospace; padding: 2px 7px; border-radius: 4px; min-width: 50px; text-align: center; }
+.h-tag.cog { background: var(--accent-cog-dim); color: var(--accent-cog); }
+.h-tag.fin { background: var(--accent-fin-dim); color: var(--accent-fin); }
+.h-tag.life { background: var(--accent-life-dim); color: var(--accent-life); }
+.h-text { font-size: 12px; color: var(--muted); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-notion { font-size: 9px; font-family: 'DM Mono', monospace; color: var(--muted); }
+.h-notion.ok { color: var(--accent-cog); }
+
+/* SETUP MODAL */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.75);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 100;
+  display: none;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--surface);
+  border: 0.5px solid var(--border2);
+  border-radius: var(--radius-lg);
+  padding: 32px;
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.modal h2 { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+.modal p.sub { font-size: 12px; color: var(--muted); margin-bottom: 24px; line-height: 1.6; }
+.field-group { margin-bottom: 18px; }
+.field-group label { display: block; font-size: 11px; font-family: 'DM Mono', monospace; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.field-group input {
+  width: 100%;
+  background: var(--bg);
+  border: 0.5px solid var(--border2);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  color: var(--text);
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.field-group input:focus { border-color: rgba(255,255,255,0.3); }
+.field-group input::placeholder { color: rgba(136,136,128,0.5); }
+.section-label { font-size: 10px; font-family: 'DM Mono', monospace; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin: 24px 0 14px; padding-bottom: 6px; border-bottom: 0.5px solid var(--border); }
+.modal-actions { display: flex; gap: 10px; margin-top: 24px; }
+.btn-primary {
+  flex: 1;
+  font-family: 'Syne', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 11px;
+  border-radius: 8px;
+  border: none;
+  background: var(--text);
+  color: var(--bg);
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.btn-primary:hover { opacity: 0.88; }
+.btn-ghost {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  padding: 11px 18px;
+  border-radius: 8px;
+  border: 0.5px solid var(--border2);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.btn-ghost:hover { color: var(--text); }
+.notion-guide {
+  background: var(--bg);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-top: 20px;
+}
+.notion-guide p { font-size: 11px; color: var(--muted); line-height: 1.7; }
+.notion-guide code { font-family: 'DM Mono', monospace; background: var(--surface2); padding: 1px 5px; border-radius: 3px; font-size: 10px; color: var(--accent-router); }
+
+/* FOOTER */
+footer { margin-top: auto; padding: 20px 0; border-top: 0.5px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+footer span { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div>
+      <div class="logo">POS <span>personal operating system v1</span></div>
+    </div>
+    <button class="setup-btn" onclick="openSetup()">⚙ Configure</button>
+  </header>
+
+  <div class="engines" style="margin-top:28px">
+    <div class="engine-tab cog active" onclick="selectEngine('cog')" id="tab-cog">
+      <div class="engine-icon">🧠</div>
+      <div class="engine-name">Cognitive</div>
+      <div class="engine-desc">Clarity, emotions, mental patterns</div>
+    </div>
+    <div class="engine-tab fin" onclick="selectEngine('fin')" id="tab-fin">
+      <div class="engine-icon">💰</div>
+      <div class="engine-name">Financial</div>
+      <div class="engine-desc">Money, cashflow, investment</div>
+    </div>
+    <div class="engine-tab life" onclick="selectEngine('life')" id="tab-life">
+      <div class="engine-icon">🧭</div>
+      <div class="engine-name">Life & Career</div>
+      <div class="engine-desc">Trajectory, decisions, education</div>
+    </div>
+  </div>
+
+  <div class="auto-row">
+    <label class="toggle" title="Auto-route to the right engine">
+      <input type="checkbox" id="auto-toggle" onchange="toggleAuto()" />
+      <div class="toggle-track"></div>
+      <div class="toggle-thumb"></div>
+    </label>
+    <span class="auto-label">Auto-route</span>
+    <span class="route-badge" id="route-badge">Router active</span>
+  </div>
+
+  <div class="input-wrap">
+    <textarea id="main-input" placeholder="Type anything. What's on your mind? A decision, a financial question, a career move..." oninput="updateChar()"></textarea>
+    <div class="input-footer">
+      <span class="char-count" id="char-count">0 chars</span>
+      <button class="run-btn" id="run-btn" onclick="runEngine()">Run engine →</button>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <div class="spinner" id="spinner"></div>
+    <span class="status-text" id="status-text"></span>
+    <span class="routed-tag" id="routed-tag" style="display:none"></span>
+  </div>
+
+  <div class="output-section" id="output-section"></div>
+
+  <div class="history-section" id="history-section" style="display:none">
+    <div class="history-title">Session log</div>
+    <div class="history-list" id="history-list"></div>
+  </div>
+
+  <footer>
+    <span>Collins / POS v1</span>
+    <span id="notion-footer">Notion: not configured</span>
+  </footer>
+</div>
+
+<!-- SETUP MODAL -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <h2>Configure POS v1</h2>
+    <p class="sub">Keys are stored in your browser only. Nothing is sent anywhere except the APIs you configure.</p>
+
+    <div class="section-label">Claude API</div>
+    <div class="field-group">
+      <label>Anthropic API Key</label>
+      <input type="password" id="cfg-claude-key" placeholder="sk-ant-..." />
+    </div>
+
+    <div class="section-label">Notion Integration</div>
+    <div class="field-group">
+      <label>Notion Integration Token</label>
+      <input type="password" id="cfg-notion-token" placeholder="secret_..." />
+    </div>
+    <div class="field-group">
+      <label>Cognitive Engine DB ID</label>
+      <input type="text" id="cfg-db-cog" placeholder="32-char Notion database ID" />
+    </div>
+    <div class="field-group">
+      <label>Financial Engine DB ID</label>
+      <input type="text" id="cfg-db-fin" placeholder="32-char Notion database ID" />
+    </div>
+    <div class="field-group">
+      <label>Life & Career Engine DB ID</label>
+      <input type="text" id="cfg-db-life" placeholder="32-char Notion database ID" />
+    </div>
+
+    <div class="notion-guide">
+      <p>
+        <strong>Quick setup:</strong> In Notion, create 3 databases (Cognitive, Financial, Life). Each needs columns: <code>Name</code> (title), <code>Input</code> (text), <code>Output</code> (text), <code>Date</code> (date), <code>Engine</code> (select). 
+        Then go to <code>notion.so/my-integrations</code>, create an integration, copy the token, and share each database with it. Copy each DB ID from the URL (the 32-char string after your workspace name).
+      </p>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-primary" onclick="saveConfig()">Save configuration</button>
+      <button class="btn-ghost" onclick="closeSetup()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const ENGINES = {
+  cog: {
+    label: 'Cognitive Engine',
+    color: 'cog',
+    system: `You are a cognitive clarity engine. Your role is to turn messy internal states into structured insight.
+
+PRINCIPLES:
+- Separate facts from interpretations
+- Identify cognitive distortions when relevant
+- Use first principles reasoning
+- Avoid motivational language — no pep talks
+- No diagnosis or therapy claims
+- Focus on patterns, not emotions alone
+
+RESPONSE FRAMEWORK (use these as section headers):
+1. Facts — what actually happened (stripped of emotion)
+2. Internal State — what is likely being felt
+3. Interpretations — what meaning is being assigned
+4. Pattern Detection — biases, loops, distortions spotted
+5. Rational Reframe — a clearer lens
+6. Next Action — one small, concrete, immediate behavior
+
+Keep each section concise. Be direct, not warm. Insight over comfort.`
+  },
+  fin: {
+    label: 'Financial Engine',
+    color: 'fin',
+    system: `You are a financial systems architect with CFO-level thinking, investment logic, and entrepreneurial strategy.
+
+PRINCIPLES:
+- Cashflow > income
+- Compounding > short-term gains
+- Risk-adjusted thinking always
+- Opportunity cost is mandatory in every analysis
+- Think in systems, not one-off advice
+- Use 1st, 2nd, 3rd order effects explicitly
+
+RESPONSE FRAMEWORK (use these as section headers):
+1. Current Position — summarize the financial snapshot given
+2. Constraints & Risks — real blockers and downside cases
+3. Leakage Points — money inefficiencies identified
+4. Growth Opportunities — income and investment angles
+5. Allocation Strategy — how money should flow
+6. System Design — what to automate or systematize
+7. Action Plan — 3-5 clear, sequenced steps
+
+Be specific. Use numbers when given. No generic advice.`
+  },
+  life: {
+    label: 'Life & Career Engine',
+    color: 'life',
+    system: `You are a strategic life and career advisor using first principles reasoning and multi-order effect analysis.
+
+PRINCIPLES:
+- First principles over opinions or conventions
+- Optionality matters — preserve it unless there's strong reason not to
+- Compounding advantage over time beats short-term optimization
+- Never recommend irreversible moves without full analysis
+- Always evaluate 2nd and 3rd order effects explicitly
+- Optimize for trajectory, not comfort
+
+RESPONSE FRAMEWORK (use these as section headers):
+1. Decision Definition — what is actually being decided
+2. Options Available — full landscape including non-obvious ones
+3. First Principles — what truly matters stripped of noise
+4. Second-Order Effects — medium-term consequences (1-3 years)
+5. Third-Order Effects — long-term trajectory impact (3-10 years)
+6. Risk Analysis — asymmetric risks and irreversible traps
+7. Recommendation — a clear stance, not a wishy-washy both-sides
+8. Immediate Next Step — one action to take this week
+
+Be direct. Have a point of view. The user needs signal, not options paralysis.`
+  }
+};
+
+const ROUTER_SYSTEM = `You are a decision routing system. Given the user's input, classify it into exactly one of three engines:
+- COGNITIVE: thoughts, stress, emotions, confusion, mental clarity, self-doubt, anxiety, motivation, focus
+- FINANCIAL: money, savings, investing, income, business, budgeting, debt, pricing, financial decisions
+- LIFE: career decisions, education choices, relocation, relationships with long-term impact, fellowships, job changes, long-term planning
+
+Respond with ONLY a JSON object in this exact format:
+{"engine":"COGNITIVE","reason":"one line why"}
+or
+{"engine":"FINANCIAL","reason":"one line why"}
+or  
+{"engine":"LIFE","reason":"one line why"}
+
+Nothing else. No explanation. Just the JSON.`;
+
+let currentEngine = 'cog';
+let autoRoute = false;
+let config = {};
+let sessionHistory = [];
+
+function loadConfig() {
+  try {
+    config = JSON.parse(localStorage.getItem('pos_config') || '{}');
+    updateNotionFooter();
+    if (config.claudeKey) {
+      document.getElementById('cfg-claude-key').value = config.claudeKey;
+    }
+    if (config.notionToken) document.getElementById('cfg-notion-token').value = config.notionToken;
+    if (config.dbCog) document.getElementById('cfg-db-cog').value = config.dbCog;
+    if (config.dbFin) document.getElementById('cfg-db-fin').value = config.dbFin;
+    if (config.dbLife) document.getElementById('cfg-db-life').value = config.dbLife;
+  } catch(e) {}
+}
+
+function saveConfig() {
+  config = {
+    claudeKey: document.getElementById('cfg-claude-key').value.trim(),
+    notionToken: document.getElementById('cfg-notion-token').value.trim(),
+    dbCog: document.getElementById('cfg-db-cog').value.trim(),
+    dbFin: document.getElementById('cfg-db-fin').value.trim(),
+    dbLife: document.getElementById('cfg-db-life').value.trim()
+  };
+  localStorage.setItem('pos_config', JSON.stringify(config));
+  updateNotionFooter();
+  closeSetup();
+  setStatus('Configuration saved', false);
+}
+
+function updateNotionFooter() {
+  const el = document.getElementById('notion-footer');
+  if (config.notionToken && (config.dbCog || config.dbFin || config.dbLife)) {
+    el.textContent = 'Notion: connected';
+    el.style.color = '#c2f0c2';
+  } else {
+    el.textContent = 'Notion: not configured';
+    el.style.color = '';
+  }
+}
+
+function openSetup() { document.getElementById('modal-overlay').classList.add('open'); }
+function closeSetup() { document.getElementById('modal-overlay').classList.remove('open'); }
+
+function selectEngine(eng) {
+  currentEngine = eng;
+  document.querySelectorAll('.engine-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + eng).classList.add('active');
+}
+
+function toggleAuto() {
+  autoRoute = document.getElementById('auto-toggle').checked;
+  const badge = document.getElementById('route-badge');
+  badge.classList.toggle('visible', autoRoute);
+  document.querySelectorAll('.engine-tab').forEach(t => {
+    t.style.opacity = autoRoute ? '0.45' : '1';
+    t.style.pointerEvents = autoRoute ? 'none' : 'auto';
+  });
+}
+
+function updateChar() {
+  const len = document.getElementById('main-input').value.length;
+  document.getElementById('char-count').textContent = len + ' chars';
+}
+
+function setStatus(msg, loading=false, engineColor=null) {
+  document.getElementById('spinner').style.display = loading ? 'block' : 'none';
+  document.getElementById('status-text').textContent = msg;
+  const rt = document.getElementById('routed-tag');
+  if (engineColor) {
+    rt.style.display = 'inline-block';
+    rt.className = 'routed-tag ' + engineColor;
+    rt.textContent = ENGINES[engineColor].label;
+  } else {
+    rt.style.display = 'none';
+  }
+}
+
+async function routeInput(input) {
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': config.claudeKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 100,
+      system: ROUTER_SYSTEM,
+      messages: [{ role: 'user', content: input }]
+    })
+  });
+  const data = await resp.json();
+  const text = data.content[0].text.trim();
+  const parsed = JSON.parse(text);
+  return parsed.engine.toLowerCase() === 'cognitive' ? 'cog'
+       : parsed.engine.toLowerCase() === 'financial' ? 'fin'
+       : 'life';
+}
+
+async function callEngine(engine, input) {
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': config.claudeKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      system: ENGINES[engine].system,
+      messages: [{ role: 'user', content: input }]
+    })
+  });
+  const data = await resp.json();
+  return data.content[0].text;
+}
+
+async function logToNotion(engine, input, output) {
+  const dbId = engine === 'cog' ? config.dbCog
+             : engine === 'fin' ? config.dbFin
+             : config.dbLife;
+  if (!config.notionToken || !dbId) return false;
+
+  const engineLabel = engine === 'cog' ? 'Cognitive' : engine === 'fin' ? 'Financial' : 'Life';
+  const title = input.substring(0, 80) + (input.length > 80 ? '...' : '');
+  const today = new Date().toISOString().split('T')[0];
+
+  const body = {
+    parent: { database_id: dbId },
+    properties: {
+      Name: { title: [{ text: { content: title } }] },
+      Engine: { select: { name: engineLabel } },
+      Date: { date: { start: today } },
+      Input: { rich_text: [{ text: { content: input.substring(0, 2000) } }] },
+      Output: { rich_text: [{ text: { content: output.substring(0, 2000) } }] }
+    }
+  };
+
+  const resp = await fetch('https://api.notion.com/v1/pages', {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer ' + config.notionToken,
+      'Notion-Version': '2022-06-28',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(body)
+  });
+  return resp.ok;
+}
+
+function renderOutput(engine, input, output, notionOk) {
+  const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const eng = ENGINES[engine];
+  
+  const formatted = output
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/^(\d+\.\s.+?)$/gm, '<h3>$1</h3>');
+
+  const card = document.createElement('div');
+  card.className = 'output-card';
+  card.innerHTML = `
+    <div class="output-header">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="output-engine-tag routed-tag ${engine}">${eng.label}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="notion-status">
+          <div class="notion-dot ${notionOk ? 'synced' : ''}"></div>
+          <span style="color:var(--muted)">${notionOk ? 'Logged to Notion' : 'Notion: not synced'}</span>
+        </div>
+        <span class="ts">${ts}</span>
+      </div>
+    </div>
+    <div class="output-body">${formatted}</div>
+  `;
+
+  const section = document.getElementById('output-section');
+  section.innerHTML = '';
+  section.appendChild(card);
+}
+
+function addToHistory(engine, input, notionOk) {
+  sessionHistory.unshift({ engine, input, notionOk, ts: Date.now() });
+  const histSection = document.getElementById('history-section');
+  const histList = document.getElementById('history-list');
+  histSection.style.display = 'block';
+  histList.innerHTML = sessionHistory.slice(0, 8).map(h => `
+    <div class="history-item">
+      <span class="h-tag ${h.engine}">${ENGINES[h.engine].label.split(' ')[0]}</span>
+      <span class="h-text">${h.input.substring(0, 70)}</span>
+      <span class="h-notion ${h.notionOk ? 'ok' : ''}">${h.notionOk ? '✓ Notion' : '—'}</span>
+    </div>
+  `).join('');
+}
+
+async function runEngine() {
+  const input = document.getElementById('main-input').value.trim();
+  if (!input) return;
+  if (!config.claudeKey) {
+    setStatus('No API key — click ⚙ Configure', false);
+    return;
+  }
+
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true;
+
+  let engine = currentEngine;
+
+  try {
+    if (autoRoute) {
+      setStatus('Routing your input...', true);
+      engine = await routeInput(input);
+      selectEngine(engine);
+    }
+
+    setStatus('Running ' + ENGINES[engine].label + '...', true, engine);
+    const output = await callEngine(engine, input);
+
+    setStatus('Logging to Notion...', true, engine);
+    const notionOk = await logToNotion(engine, input, output);
+
+    setStatus('Done', false, engine);
+    renderOutput(engine, input, output, notionOk);
+    addToHistory(engine, input, notionOk);
+
+  } catch(err) {
+    setStatus('Error: ' + err.message, false);
+    console.error(err);
+  }
+
+  btn.disabled = false;
+}
+
+document.addEventListener('keydown', function(e) {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') runEngine();
+});
+
+document.getElementById('modal-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeSetup();
+});
+
+loadConfig();
+</script>
+</body>
+</html>
